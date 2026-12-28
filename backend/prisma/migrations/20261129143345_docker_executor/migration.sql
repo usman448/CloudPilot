@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "Project" ADD COLUMN     "containerPort" INTEGER NOT NULL DEFAULT 3000,
+ADD COLUMN     "envVars" JSONB NOT NULL DEFAULT '{}',
+ADD COLUMN     "hostPort" INTEGER;

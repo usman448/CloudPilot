@@ -1,0 +1,15 @@
+node_modules
+dist
+*.local
+.DS_Store
+
+!.env.example
+*.user
+.vs/
+node_modules/
+sessions/
+*.log
+*.db
+bin/
+obj/
+config.bat

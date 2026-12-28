@@ -1,0 +1,24 @@
+<!--
+  Paste this into EmailJS -> Email Templates -> (your template) -> Edit Content -> "</> Code" view.
+  In the template SETTINGS tab also set:
+      To Email : {{to_email}}
+      Subject  : {{subject}}
+      From Name: {{workspace}}
+  Variables the server sends: to_email, to_name, subject, message, action_label, action_link, workspace
+-->
+<div style="margin:0;padding:32px 16px;background:#FCF7F3;font-family:Inter,Segoe UI,Arial,sans-serif;color:#25302D;">
+  <table role="presentation" align="center" width="100%" style="max-width:520px;margin:0 auto;">
+    <tr><td style="padding:0 4px 16px;font-family:Georgia,'Playfair Display',serif;font-size:22px;font-weight:700;color:#1E3F3C;">
+      <span style="display:inline-block;width:22px;height:22px;border-radius:7px;background:#E8A5A0;vertical-align:middle;margin-right:8px;"></span>{{workspace}}
+    </td></tr>
+    <tr><td style="background:#FFFBF8;border:1px solid #F0E3DC;border-radius:20px;padding:32px;">
+      <h1 style="margin:0 0 12px;font-family:Georgia,serif;font-size:24px;line-height:1.25;color:#1E3F3C;">{{subject}}</h1>
+      <p style="margin:0 0 8px;font-size:15px;line-height:1.6;">Hi {{to_name}},</p>
+      <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#4b5551;">{{message}}</p>
+      <a href="{{action_link}}" style="display:inline-block;background:#1E3F3C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:13px 26px;border-radius:999px;">{{action_label}}</a>
+      <p style="margin:24px 0 0;font-size:12px;line-height:1.6;color:#6A6F6B;">Button not working? Copy this link into your browser:<br>
+        <a href="{{action_link}}" style="color:#4A5A3C;word-break:break-all;">{{action_link}}</a></p>
+    </td></tr>
+    <tr><td style="padding:16px 8px;font-size:12px;color:#6A6F6B;text-align:center;">Sent by {{workspace}}. If you did not expect this e-mail you can safely ignore it.</td></tr>
+  </table>
+</div>

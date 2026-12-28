@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  DEVELOPER
+  VIEWER
+}
+
+enum MemberStatus {
+  ACTIVE
+  INVITED
+}
+
+enum Environment {
+  DEVELOPMENT
+  STAGING
+  PRODUCTION
+}
+
+enum DeploymentStatus {
+  QUEUED
+  RUNNING
+  SUCCESSFUL
+  FAILED
+}
+
+enum DeploymentKind {
+  DEPLOY
+  ROLLBACK
+}
+
+enum StepState {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+enum HealthStatus {
+  HEALTHY
+  UNHEALTHY
+}
+
+enum LogLevel {
+  INFO
+  WARN
+  ERROR
+}
+
+enum AlertSeverity {
+  CRITICAL
+  WARNING
+}
+
+model User {
+  id              String       @id @default(cuid())
+  name            String
+  email           String       @unique
+  passwordHash    String?
+  role            Role         @default(VIEWER)
+  status          MemberStatus @default(ACTIVE)
+  inviteTokenHash String?      @unique
+  inviteExpiresAt DateTime?
+  resetTokenHash  String?      @unique
+  resetExpiresAt  DateTime?
+  createdAt       DateTime     @default(now())
+
+  sessions    Session[]
+  deployments Deployment[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Project {
+  id             String      @id // slug, e.g. "cloud-api"
+  name           String      @unique
+  description    String
+  repoUrl        String
+  branch         String      @default("main")
+  environment    Environment @default(DEVELOPMENT) // primary environment shown on cards
+  workflow       String      @default("deploy.yml")
+  autoDeploy     String      @default("On push")
+  healthEndpoint String      @default("/health")
+  containerPort  Int         @default(3000) // port the app listens on inside its container (docker executor)
+  hostPort       Int? // port published on this machine, e.g. 8081 (docker executor)
+  envVars        Json        @default("{}") // runtime env vars for the container; values are never sent to the browser
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  environments ProjectEnvironment[]
+  deployments  Deployment[]
+  logs         LogEntry[]
+  metrics      MetricSample[]
+  alerts       Alert[]
+  activity     Activity[]
+}
+
+model ProjectEnvironment {
+  id              String       @id @default(cuid())
+  projectId       String
+  name            Environment
+  host            String       @default("Not provisioned")
+  health          HealthStatus @default(HEALTHY)
+  responseMs      Int          @default(0)
+  uptimePercent   Float        @default(100)
+  currentImageTag String?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, name])
+}
+
+model Deployment {
+  id               Int              @id @default(autoincrement())
+  projectId        String
+  environment      Environment
+  kind             DeploymentKind   @default(DEPLOY)
+  commit           String
+  imageTag         String
+  previousImageTag String
+  status           DeploymentStatus @default(QUEUED)
+  initiatedById    String?
+  initiatedByName  String
+  rollbackToId     Int? // for rollbacks: the earlier successful deployment being restored
+  simulateFailure  Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  startedAt        DateTime?
+  finishedAt       DateTime?
+
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  initiatedBy User?            @relation(fields: [initiatedById], references: [id], onDelete: SetNull)
+  rollbackTo  Deployment?      @relation("Rollback", fields: [rollbackToId], references: [id], onDelete: SetNull)
+  rollbacks   Deployment[]     @relation("Rollback")
+  steps       DeploymentStep[]
+  logs        LogEntry[]
+
+  @@index([projectId, environment, createdAt])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model DeploymentStep {
+  id           Int       @id @default(autoincrement())
+  deploymentId Int
+  position     Int
+  name         String
+  state        StepState @default(PENDING)
+  durationMs   Int?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+
+  deployment Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  @@unique([deploymentId, position])
+}
+
+model LogEntry {
+  id           Int          @id @default(autoincrement())
+  projectId    String?
+  deploymentId Int?
+  environment  Environment?
+  level        LogLevel     @default(INFO)
+  message      String
+  accent       Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+
+  project    Project?    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deployment Deployment? @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([projectId, environment, createdAt])
+  @@index([deploymentId])
+}
+
+model MetricSample {
+  id          Int         @id @default(autoincrement())
+  projectId   String
+  environment Environment
+  cpu         Int
+  memory      Int
+  disk        Int
+  responseMs  Int
+  healthy     Boolean
+  createdAt   DateTime    @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, environment, createdAt])
+}
+
+model Alert {
+  id        Int           @id @default(autoincrement())
+  projectId String?
+  title     String
+  source    String
+  severity  AlertSeverity
+  read      Boolean       @default(false)
+  createdAt DateTime      @default(now())
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
+
+model Activity {
+  id        Int      @id @default(autoincrement())
+  projectId String
+  text      String
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+}
+
+model WorkspaceSettings {
+  id              Int     @id @default(1)
+  workspaceName   String  @default("Company")
+  githubOrg       String  @default("company")
+  awsRegion       String  @default("ap-south-1")
+  dockerRegistry  String  @default("registry.company.dev")
+  autoRollback    Boolean @default(true)
+  requireTwoFactor Boolean @default(true)
+}
